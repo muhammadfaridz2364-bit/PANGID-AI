@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="PANGID AI">
+  <polygon points="32,3 58,17 58,47 32,61 6,47 6,17" fill="#080c0a" stroke="#55f59a" stroke-width="3"/>
+  <path d="M24 45V19h10a8.5 8.5 0 0 1 0 17H24" fill="none" stroke="#55f59a" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="34" cy="27.5" r="2.2" fill="#55f59a"/>
+</svg>
