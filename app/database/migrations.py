@@ -4,7 +4,7 @@ Versi skema disimpan di PRAGMA user_version. Sebelum database yang sudah
 berisi diterapkan migrasi baru, salinan dibuat dengan API backup SQLite
 (bukan menyalin file database yang sedang aktif) ke data/backups.
 
-Foundation 0.2 juga harus mampu membuka database prototipe lama yang tabel
+PANGID AI juga harus mampu membuka database prototipe lama yang tabel
 `messages`-nya belum memiliki `conversation_id`. Data lama tidak dihapus:
 tabelnya diarsipkan lalu isinya diimpor ke percakapan baru.
 """

@@ -1,6 +1,6 @@
 """Akses database SQLite PANGID AI.
 
-Prinsip Foundation:
+Prinsip PANGID AI:
 - satu koneksi berumur pendek per operasi (tidak menahan seluruh database di RAM);
 - foreign key selalu aktif;
 - WAL untuk pembacaan/penulisan yang aman;

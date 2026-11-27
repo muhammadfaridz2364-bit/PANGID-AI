@@ -28,7 +28,7 @@ pwsh -File "$HOME\PANGID-AI\start.ps1"
 
 Skrip memindahkan dirinya ke folder proyek sendiri (`Set-Location $PSScriptRoot`), jadi database dan log tetap di `PANGID-AI`.
 
-Log: `Get-Content "$HOME\PANGID-AI\logs\pangid.log" -Tail 30 -Wait`. Backup: `& "$HOME\PANGID-AI\scripts\backup.ps1"`.
+Log: `Get-Content "$HOME\PANGID-AI\logs\pangid.log" -Tail 30 -Wait`. Backup: `& "$HOME\PANGID-AI\scripts\backup.ps1"`. Restore: `python "$HOME\PANGID-AI\scripts\restore.py" list` menampilkan isi `data\backups\`, lalu `python "$HOME\PANGID-AI\scripts\restore.py" restore "$HOME\PANGID-AI\data\backups\<nama-file>.db"`.
 
 Jika muncul `... cannot be loaded because running scripts is disabled on this system`:
 
@@ -189,7 +189,7 @@ Secara default PANGID AI memakai Ollama lokal dan tidak mengirim data ke mana pu
 2. Buka **Settings → AI & Model**.
 3. Tempel kunci di **API Key Gemini**, lalu klik **Simpan kunci**.
 4. Klik **Uji kunci** — aplikasi memanggil `GET /v1beta/models/<model>` milik Google dan menampilkan hasil sebenarnya (valid/tidak, tanpa mengarang).
-5. Pilih sumber jawaban **Google Gemini** dan isi nama model (default `gemini-2.5-flash`), lalu **Simpan provider**.
+5. Pilih sumber jawaban **Google Gemini**, lalu tentukan model. Daftar saran diambil langsung dari `models.list` Google setelah API key tersimpan, jadi model baru muncul tanpa memperbarui aplikasi; kalau kunci belum ada atau Google tidak terjangkau, dipakai saran cadangan (`gemini-3.5-flash-lite`, `gemini-3.8-flash`). Nama model lain tetap bisa diketik. Setelah itu klik **Simpan provider**. Model 2.5 dibatasi untuk pengguna lama dan bisa gagal 404 di project baru.
 
 Catatan penting:
 

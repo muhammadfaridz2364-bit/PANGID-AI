@@ -6,7 +6,7 @@
 Set-Location "$HOME\PANGID-AI"
 
 # 1. Pemeriksaan sintaks
-python -m compileall -q main.py config.py app scripts tests
+python -m compileall -q main.py app scripts tests
 
 # 2. Seluruh tes (server nyata di port acak + database sementara)
 python -m unittest discover -s tests -v
@@ -17,7 +17,7 @@ python scripts/check_environment.py
 
 Gunakan `.\.venv\Scripts\python.exe` jika memakai virtual environment.
 
-## Cakupan tes (`tests/test_app.py`)
+## Cakupan tes (`tests/`)
 
 | Kelompok | Yang diuji |
 |---|---|
@@ -34,6 +34,7 @@ Gunakan `.\.venv\Scripts\python.exe` jika memakai virtual environment.
 | Chat | Streaming dengan Ollama tiruan, riwayat, slash command, edit, feedback, regenerate, stop, error Ollama offline |
 | Migration | Impor database prototipe lama tanpa kehilangan pesan |
 | Time | Offset WIB |
+| Restore CLI | `scripts/restore.py` — daftar, verifikasi, dan restore backup lewat subprocess; menolak nama backup tak dikenal |
 
 ## Yang diuji secara manual (bukan otomatis)
 
@@ -51,7 +52,7 @@ Gunakan `.\.venv\Scripts\python.exe` jika memakai virtual environment.
 
 ## Menambah tes
 
-Tambahkan metode di kelas yang sesuai pada `tests/test_app.py`. Gunakan helper `call()` / `json_call()`. Untuk AI, tiru `ollama_client.chat_stream` agar tes tidak bergantung model dan cepat.
+Tambahkan metode di kelas yang sesuai pada `tests/test_app.py`. Gunakan helper `call()` / `json_call()`. Untuk AI, tiru `ollama_client.chat_stream` agar tes tidak bergantung model dan cepat. Tes untuk skrip CLI (`scripts/restore.py`) ada di `tests/test_restore_script.py` dan menjalankan skrip sebagai subprocess.
 
 ## Standar kelulusan
 

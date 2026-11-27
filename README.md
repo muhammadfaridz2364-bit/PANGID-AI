@@ -8,7 +8,7 @@ Dibangun dengan **Python Standard Library + SQLite + Ollama**, tanpa FastAPI/Pyd
 - Tema: **Matrix Cyber / Dark Professional / Light Clean**
 - Tipografi: **Fraunces + Inter / Space Grotesk / Source Serif 4** dibundel lokal (WOFF2, OFL), tetap offline
 - Latar: **hujan karakter matrix** di canvas, warna mengikuti tema, otomatis mati saat "Kurangi animasi" aktif
-- Model lokal: **qwen2.5:1.5b** melalui Ollama; model gratis lain yang sudah terpasang (mis. `gemma3:1b`) bisa dipilih di **Settings → AI & Model**
+- Model lokal: **qwen2.5:1.5b** melalui Ollama; model gratis lain yang sudah terpasang (mis. `gemma3:1b`, `llama3.2:1b`) bisa dipilih di **Settings → AI & Model**
 - Provider opsional: **Google Gemini** (API key sendiri, disimpan terenkripsi DPAPI)
 
 ## Mulai cepat
@@ -26,8 +26,6 @@ python main.py
 ```
 
 Buka `http://127.0.0.1:8000`. Hentikan dengan `Ctrl+C` (shutdown aman).
-
-Arsip rilis: `release/PANGID-AI-v1.0.0.zip` (source lengkap, dokumentasi, tes, launcher).
 
 **PowerShell 7 (`pwsh`)** — sama saja, launcher mendeteksi versinya sendiri:
 
@@ -74,7 +72,6 @@ Rincian batasan ada di bagian **Keterbatasan**.
 ```text
 PANGID-AI/
 ├─ main.py                 # entry point
-├─ config.py               # shim konfigurasi
 ├─ start.ps1 / install.ps1 # launcher PowerShell
 ├─ app/
 │  ├─ api/routes.py        # seluruh endpoint JSON + streaming
@@ -85,12 +82,11 @@ PANGID-AI/
 │  ├─ security/auth.py     # password, sesi, perangkat, audit
 │  ├─ backup/              # backup & restore
 │  └─ system/              # settings, metrics, tasks
-├─ frontend/               # SPA: html, css, 10 modul JS
+├─ frontend/               # SPA: html, css, 13 modul JS
 ├─ data/                   # database, dokumen, backup (runtime)
 ├─ docs/                   # dokumentasi lengkap
-├─ tests/                  # 40 tes integrasi & unit
-├─ scripts/                # check_environment.py, backup.ps1
-└─ legacy/                 # prototipe lama, tidak dijalankan
+├─ tests/                  # 64 tes integrasi & unit
+└─ scripts/                # check_environment.py, backup.ps1, restore.py, approve_device.py
 ```
 
 ## Akses dari HP (LAN)
@@ -106,17 +102,18 @@ Server tidak membuka port ke internet. HTTPS lokal belum tersedia; gunakan hanya
 ## Pengujian
 
 ```powershell
-python -m compileall -q main.py config.py app scripts tests
+python -m compileall -q main.py app scripts tests
 python -m unittest discover -s tests -v
 python scripts/check_environment.py
 ```
 
-Hasil terakhir: **40 tes lulus**, kompilasi bersih, chat nyata dengan Ollama berhasil (termasuk percakapan lanjutan seperti "gas").
+Hasil terakhir: **64 tes lulus**, kompilasi bersih. CI menjalankan perintah yang sama pada setiap push dan pull request.
 Lihat `docs/TESTING.md` dan `docs/TEST-RESULTS.md`.
 
 ## Backup & shutdown
 
 - Backup manual: **Settings → Backup**, atau `.\scripts\backup.ps1`.
+- Restore dari terminal: `python scripts/restore.py list` menampilkan isi `data/backups/`, lalu `python scripts/restore.py restore data/backups/<nama-file>.db`.
 - Backup otomatis harian dibuat saat aplikasi dijalankan jika belum ada dalam 24 jam.
 - Restore selalu membuat backup pra-restore dan memeriksa integritas file.
 - `Ctrl+C` menutup server, membatalkan generasi AI, checkpoint WAL, dan membersihkan file sementara. Database, riwayat, memori, dan progres **tidak dihapus**.
@@ -138,5 +135,6 @@ Lihat `docs/TESTING.md` dan `docs/TEST-RESULTS.md`.
 - `docs/TROUBLESHOOTING.md` — masalah umum dan solusinya
 - `docs/TESTING.md` — cara menjalankan dan cakupan tes
 - `docs/DEPLOY.md` — cara menjalankan di laptop, LAN, atau VPS
+- `docs/DEPLOY-FREE.md` — deploy publik gratis (Oracle Cloud Always Free + HTTPS)
 - `docs/TEST-RESULTS.md` — hasil pengujian nyata
 - `docs/BUGS-FIXED.md` — bug yang ditemukan dan diperbaiki

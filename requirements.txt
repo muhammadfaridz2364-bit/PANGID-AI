@@ -1,6 +1,2 @@
 # PANGID AI 1.0 memakai Python Standard Library saja.
 # Tidak ada dependency pihak ketiga yang diperlukan untuk menjalankan aplikasi.
-#
-# Prototipe lama di folder legacy/ membutuhkan:
-#   rich
-# dan tidak dipakai oleh aplikasi utama.

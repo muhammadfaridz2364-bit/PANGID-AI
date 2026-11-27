@@ -1,12 +1,14 @@
 # Hasil Pengujian PANGID AI 1.0
 
+> **Arsip.** Laporan ini merekam kondisi pada 26 November 2026 (`Ran 47 tests`). Jumlah tes kini 64; angka di bawah tidak diperbarui agar catatan historis tetap utuh.
+
 Tanggal: **26 November 2026** (WIB)
 Lingkungan: Windows, Python 3.14.7, SQLite 3.50.4, Ollama 0.40.18, model `qwen2.5:1.5b`, RAM 7,67 GB, disk bebas ~280 GB.
 
 ## 1. Pemeriksaan sintaks
 
 ```powershell
-python -m compileall -q main.py config.py app scripts tests
+python -m compileall -q main.py app scripts tests
 ```
 
 **Hasil:** exit code 0 (bersih).

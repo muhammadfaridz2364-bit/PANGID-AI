@@ -8,6 +8,11 @@ pihak ketiga yang wajib.
 Default server hanya mendengarkan di `127.0.0.1:8000`. Ada tiga cara
 menjalankannya, dari yang paling aman.
 
+> **Gratis dan publik?** Vercel tidak bisa menjalankan backend Python + SQLite +
+> Ollama ini. Ikuti panduan **[DEPLOY-FREE.md](DEPLOY-FREE.md)** untuk Oracle
+> Cloud Always Free (VM ARM 2 OCPU/12 GB, disk 200 GB) dengan HTTPS otomatis,
+> Ollama lokal, atau Gemini gratis.
+
 ## 1. Laptop sendiri (default)
 
 ```powershell
@@ -101,30 +106,36 @@ sudo ufw allow 8000/tcp
 
 Buka `http://<IP-VPS>:8000`, login, setujui perangkat.
 
-**Jangan menaruh reverse proxy (nginx/Caddy) atau Cloudflare Tunnel di depan
-aplikasi tanpa mengubah kode.** Deteksi "pemilik lokal" memakai alamat peer
-socket: kalau proxy yang menghubungi, peer-nya `127.0.0.1`, sehingga aplikasi
-menganggap semua permintaan datang dari pemilik dan **melewati login**.
-Hubungkan klien langsung ke port aplikasi.
+**Reverse proxy harus memakai `PANGID_TRUST_PROXY=1`.** Deteksi "pemilik
+lokal" memakai alamat peer socket: kalau proxy yang menghubungi, peer-nya
+`127.0.0.1`, sehingga aplikasi bisa menganggap semua permintaan datang dari
+pemilik dan **melewati login**. Dengan `PANGID_TRUST_PROXY=1`, aplikasi membaca
+`X-Forwarded-For` dari proxy dan tetap mewajibkan login untuk perangkat remote.
+Syaratnya: port aplikasi (8000) **tidak boleh** bisa dihubungi langsung dari
+internet, karena siapa pun yang bisa menembaknya bisa memalsukan header.
+Contoh lengkap ada di [DEPLOY-FREE.md](DEPLOY-FREE.md).
 
 Konsekuensinya belum ada HTTPS. Untuk data pribadi, opsi 1 dan 2 lebih aman
 daripada VPS publik tanpa TLS.
 
 ### Cloudflare Tunnel (hanya untuk demo pribadi)
 
-`cloudflared tunnel --url http://127.0.0.1:8000` membuat URL publik, tetapi
-semua permintaan sampai ke aplikasi dari `127.0.0.1` — jadi login dilewati dan
-siapa pun yang tahu URL bisa membaca data. Jangan dipakai untuk data nyata.
+`cloudflared tunnel --url http://127.0.0.1:8000` membuat URL publik. Tunnel ini
+juga harus memakai `PANGID_TRUST_PROXY=1` dan port 8000 harus tertutup dari luar;
+lebih aman memakai Caddy + domain seperti di [DEPLOY-FREE.md](DEPLOY-FREE.md).
 
 ## Data, backup, dan update
 
 - Semua state ada di `data/`: `pangid.db`, `documents/`, `backups/`,
   `secrets/`. Salin folder itu untuk memindahkan instalasi.
 - Backup manual: **Settings → Backup** (atau `scripts/backup.ps1`).
+- Restore dari terminal: `python scripts/restore.py list` menampilkan isi `data/backups/`, lalu `python scripts/restore.py restore data/backups/<nama-file>.db`.
 - Update kode: hentikan service, ganti file proyek (kecuali `data/`), jalankan
   lagi. Skema database dimigrasi otomatis saat start.
 - Variabel lingkungan opsional: `PANGID_PORT`, `PANGID_MODEL`,
   `PANGID_OLLAMA_URL`, `PANGID_NUM_CTX`.
+- Platform hosting dapat memakai `SERVER_PORT` atau `PORT` untuk port.
+  Untuk menerima lalu lintas container/proxy, set `PANGID_HOST=0.0.0.0`.
 
 ## Checklist sebelum dipakai orang lain
 

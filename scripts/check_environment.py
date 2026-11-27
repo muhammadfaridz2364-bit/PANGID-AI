@@ -77,7 +77,7 @@ def check_sqlite() -> None:
 def check_project() -> None:
     required = [
         "main.py",
-        "config.py",
+        "app/core/config.py",
         "app/core/server.py",
         "app/database/database.py",
         "frontend/index.html",
@@ -161,7 +161,7 @@ def main() -> int:
     if failures:
         print(" Perbaiki item FAIL sebelum melanjutkan ke fase berikutnya.")
         return 1
-    print(" Lingkungan siap untuk Foundation PANGID AI.")
+    print(" Lingkungan siap untuk PANGID AI.")
     return 0
 
 
