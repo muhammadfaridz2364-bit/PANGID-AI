@@ -128,10 +128,16 @@ def models(req: Request) -> Response:
 # ----------------------------------------------------------------------- auth
 
 
-def _set_cookie(response: Response, token: str) -> None:
+def _cookie_secure(req: Request) -> bool:
+    proto = (req.headers.get("x-forwarded-proto") or "").split(",")[0].strip().lower()
+    return proto == "https"
+
+
+def _set_cookie(response: Response, token: str, secure: bool = False) -> None:
     response.headers["Set-Cookie"] = (
         f"{config.SESSION_COOKIE}={token}; HttpOnly; SameSite=Strict; Path=/;"
         f" Max-Age={config.SESSION_DAYS * 86400}"
+        + ("; Secure" if secure else "")
     )
 
 
@@ -160,7 +166,7 @@ def auth_login(req: Request) -> Response:
         str(body.get("device_name", "")) or None,
     )
     response = ok(device=result["device"], remote=result["remote"])
-    _set_cookie(response, result["token"])
+    _set_cookie(response, result["token"], secure=_cookie_secure(req))
     return response
 
 
@@ -171,6 +177,7 @@ def auth_logout(req: Request) -> Response:
     response = ok()
     response.headers["Set-Cookie"] = (
         f"{config.SESSION_COOKIE}=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0"
+        + ("; Secure" if _cookie_secure(req) else "")
     )
     return response
 
@@ -270,6 +277,19 @@ def gemini_key_delete(req: Request) -> Response:
         settings=settings_service.get_all(),
         message="API key dihapus. AI kembali ke Ollama lokal.",
     )
+
+
+@route("GET", "/api/settings/gemini-models")
+def gemini_models(req: Request) -> Response:
+    """Saran model untuk Settings: daftar live Google + cadangan statis."""
+
+    fallback = list(config.GEMINI_FALLBACK_MODELS)
+    if not provider.has_gemini_key():
+        return ok(models=[], fallback=fallback)
+    try:
+        return ok(models=provider.list_gemini_models(), fallback=fallback)
+    except AIError as exc:
+        return ok(models=[], fallback=fallback, warning=str(exc))
 
 
 @route("POST", "/api/settings/gemini-test")

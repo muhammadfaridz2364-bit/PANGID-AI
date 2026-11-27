@@ -145,6 +145,15 @@ class PangidHandler(BaseHTTPRequestHandler):
     def do_DELETE(self) -> None:
         self._handle("DELETE")
 
+    def _client_ip(self) -> str:
+        """IP klien sebenarnya; hormati X-Forwarded-For hanya di belakang proxy."""
+
+        peer = self.client_address[0]
+        if not config.TRUST_PROXY:
+            return peer
+        forwarded = (self.headers.get("X-Forwarded-For") or "").split(",")[0].strip()
+        return forwarded or peer
+
     def _handle(self, method: str) -> None:
         try:
             parsed = urlsplit(self.path)
@@ -175,9 +184,12 @@ class PangidHandler(BaseHTTPRequestHandler):
                 query=query,
                 body=body,
                 headers={key.lower(): value for key, value in self.headers.items()},
-                client_ip=self.client_address[0],
+                client_ip=self._client_ip(),
                 cookies=self._cookies(),
-                local=self.client_address[0] in config.LOOPBACK_HOSTS,
+                local=(
+                    self.client_address[0] in config.LOOPBACK_HOSTS
+                    and self._client_ip() in config.LOOPBACK_HOSTS
+                ),
             )
             response = routes.dispatch(request)
             self._send_response(response)

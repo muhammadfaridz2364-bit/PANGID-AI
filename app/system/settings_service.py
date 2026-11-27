@@ -28,6 +28,12 @@ WIDGETS = (
 # penanda "belum disesuaikan" agar pengguna mendapat tampilan ringkas baru.
 LEGACY_DEFAULT_WIDGETS = list(WIDGETS)
 
+# Model 2.5 dibatasi untuk pengguna lama. Versi sebelumnya selalu menulis
+# "gemini-2.5-flash" saat menyimpan provider, jadi nilai itu dianggap bawaan
+# lama, bukan pilihan sadar.
+OLD_GEMINI_DEFAULT = "gemini-2.5-flash"
+GEMINI_MIGRATION_KEY = "gemini_default_migrated"
+
 # Default ringkas: hanya yang dipakai harian. Sisanya lewat "Atur widget".
 DEFAULT_WIDGETS = ["welcome", "continue", "ai", "schedule", "quick"]
 
@@ -56,11 +62,7 @@ def get(key: str, default: Any = None) -> Any:
 
 
 def get_all() -> dict[str, Any]:
-    data = dict(DEFAULTS)
-    for key in DEFAULTS:
-        stored = repo.setting_get(key, None)
-        if stored is not None:
-            data[key] = stored
+    data = {key: get(key) for key in DEFAULTS}
     # Pengguna yang belum pernah mengatur widget mendapat dashboard ringkas.
     if data.get("dashboard_widgets") == LEGACY_DEFAULT_WIDGETS:
         data["dashboard_widgets"] = list(DEFAULT_WIDGETS)
@@ -70,6 +72,22 @@ def get_all() -> dict[str, Any]:
     data["gemini_key_set"] = secrets_store.has("gemini_api_key")
     data["gemini_key_secured"] = secrets_store.secured()
     return data
+
+
+def migrate_defaults() -> bool:
+    """Pindahkan penyimpanan bawaan lama ke default baru, sekali saja.
+
+    Penanda membuat migrasi tidak berulang: kalau pengguna kemudian sengaja
+    memilih model 2.5 lagi, pilihannya tidak ditimpa.
+    """
+
+    if repo.setting_get(GEMINI_MIGRATION_KEY, 0):
+        return False
+    migrated = repo.setting_get("gemini_model", None) == OLD_GEMINI_DEFAULT
+    if migrated:
+        repo.setting_set("gemini_model", DEFAULTS["gemini_model"])
+    repo.setting_set(GEMINI_MIGRATION_KEY, 1)
+    return migrated
 
 
 def _validate(key: str, value: Any) -> Any:

@@ -11,7 +11,6 @@ izin 0600 dan status "tanpa enkripsi" dilaporkan apa adanya.
 from __future__ import annotations
 
 import ctypes
-import ctypes.wintypes
 import logging
 import os
 from pathlib import Path
@@ -34,7 +33,7 @@ class SecretError(Exception):
 
 class _DataBlob(ctypes.Structure):
     _fields_ = [
-        ("cbData", ctypes.wintypes.DWORD),
+        ("cbData", ctypes.c_uint32),  # DWORD; c_uint32 agar modul bisa diimpor di Linux
         ("pbData", ctypes.POINTER(ctypes.c_char)),
     ]
 

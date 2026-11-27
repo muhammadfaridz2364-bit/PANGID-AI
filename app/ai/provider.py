@@ -108,6 +108,12 @@ def chat_stream(
     return ollama_client.chat_stream(messages, model=model or ollama_model(), cancel=cancel)
 
 
+def list_gemini_models() -> list[str]:
+    """Model Gemini terbaru dari Google, memakai kunci yang tersimpan."""
+
+    return gemini_client.list_models(_gemini_key())
+
+
 def test_gemini(key: str | None = None, model: str | None = None) -> dict:
     """Uji kunci yang diberikan (belum disimpan) atau kunci tersimpan."""
 

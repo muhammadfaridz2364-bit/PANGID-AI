@@ -64,6 +64,8 @@ def main() -> int:
     try:
         version = database.init_db()
         repo.ensure_owner()
+        if settings_service.migrate_defaults():
+            log.info("Model Gemini bawaan lama dipindah ke %s.", settings_service.get("gemini_model"))
         removed = auth.cleanup_expired_sessions()
         if removed:
             log.info("%d sesi kedaluwarsa dibersihkan.", removed)
@@ -76,6 +78,7 @@ def main() -> int:
         backup_manager.auto_daily()
     except Exception:
         log.warning("Backup otomatis dilewati.", exc_info=True)
+    backup_manager.start_daily_scheduler()
 
     lan_enabled = bool(settings_service.get("lan_enabled", 0)) and auth.password_is_set()
     host = config.resolve_host(lan_enabled)

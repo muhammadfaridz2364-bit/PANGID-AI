@@ -1,0 +1,25 @@
+[Unit]
+Description=PANGID AI
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=pangid
+Group=pangid
+WorkingDirectory=/opt/pangid
+Environment=PYTHONDONTWRITEBYTECODE=1
+Environment=PANGID_HOST=0.0.0.0
+Environment=PANGID_PORT=8000
+Environment=PANGID_TRUST_PROXY=1
+ExecStart=/usr/bin/python3 main.py
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+ReadWritePaths=/opt/pangid/data /opt/pangid/logs /opt/pangid/temp
+
+[Install]
+WantedBy=multi-user.target

@@ -52,6 +52,8 @@ function appearanceTab(settings) {
   </section>`;
 }
 
+// Saran model Gemini diambil dari /api/settings/gemini-models (models.list
+// Google) agar tidak perlu diperbarui tiap Google merilis model baru.
 function aiTab(settings, status, system) {
   const models = (status.ollama && status.ollama.models) || [];
   const savedModel = settings.ollama_model || "";
@@ -65,7 +67,7 @@ function aiTab(settings, status, system) {
         <option value="" ${savedModel ? "" : "selected"}>Otomatis — model bawaan aplikasi</option>
         ${modelChoices.map((model) => `<option value="${esc(model)}" ${savedModel === model ? "selected" : ""}>${esc(model)}</option>`).join("")}
       </select></label>
-      <p class="muted small">Model Ollama gratis dan tetap di perangkat ini. Untuk menambah model kecil, jalankan <code>ollama pull gemma3:1b</code> di terminal lalu klik <strong>Periksa ulang</strong>.</p>` : "";
+      <p class="muted small">Model Ollama gratis dan tetap di perangkat ini. Pilihan ringan: <code>gemma3:1b</code> atau <code>llama3.2:1b</code>. Pasang lewat terminal (<code>ollama pull llama3.2:1b</code>) lalu klik <strong>Periksa ulang</strong>.</p>` : "";
   return `<section class="card">
     <h2>Provider AI</h2>
     <form id="ai-provider-form" class="stack">
@@ -74,7 +76,11 @@ function aiTab(settings, status, system) {
         <option value="gemini" ${provider === "gemini" ? "selected" : ""}>Google Gemini — online, butuh API key sendiri</option>
       </select></label>
       ${ollamaField}
-      <label class="field">Model Gemini<input id="gemini-model" maxlength="80" value="${esc(settings.gemini_model || "gemini-2.5-flash")}" placeholder="gemini-2.5-flash"></label>
+      <label class="field">Model Gemini<input id="gemini-model" maxlength="80" list="gemini-model-options" value="${esc(settings.gemini_model || "")}" placeholder="pilih atau ketik nama model">
+        <datalist id="gemini-model-options">${settings.gemini_model ? `<option value="${esc(settings.gemini_model)}"></option>` : ""}</datalist>
+      </label>
+      <p class="muted small">Saran model diambil langsung dari Google setelah API key tersimpan, jadi model baru muncul tanpa memperbarui aplikasi. Kalau kunci belum ada atau Google tidak terjangkau, dipakai saran cadangan.</p>
+      <p class="notice" id="gemini-model-warning" hidden><strong>Model 2.5 dibatasi Google.</strong> Model ini hanya dilayani untuk pengguna lama, jadi project/API key baru bisa mendapat 404. Kalau jawaban gagal, pilih model Flash-Lite dari daftar.</p>
       <div class="notice">Jika Gemini dipilih, isi percakapan dan lampiran dokumen dikirim ke server Google untuk diproses. Pilih Ollama bila ingin semuanya tetap di perangkat ini.</div>
       <div class="row gap wrap">
         <button class="btn primary" type="submit">Simpan provider</button>
@@ -356,6 +362,23 @@ PAGES.settings = async function () {
   }
 
   if (tab === "ai") {
+    const geminiList = $("#gemini-model-options");
+    if (geminiList) {
+      api("GET", "/api/settings/gemini-models")
+        .then((data) => {
+          const list = data.models && data.models.length ? data.models : (data.fallback || []);
+          geminiList.innerHTML = list.map((model) => `<option value="${esc(model)}"></option>`).join("");
+        })
+        .catch(() => {});
+    }
+    const geminiWarning = $("#gemini-model-warning");
+    const geminiInput = $("#gemini-model");
+    const syncGeminiWarning = () => {
+      geminiWarning.hidden = !geminiInput.value.trim().startsWith("gemini-2.5");
+    };
+    syncGeminiWarning();
+    geminiInput.addEventListener("input", syncGeminiWarning);
+
     $("#ai-provider-form").addEventListener("submit", async (event) => {
       event.preventDefault();
       const choice = val("ai-provider");
@@ -363,10 +386,12 @@ PAGES.settings = async function () {
         toast("Simpan API key Gemini dulu sebelum memilih provider Gemini.", "error");
         return;
       }
+      const model = val("gemini-model").trim();
+      if (!model) { toast("Pilih atau ketik nama model Gemini dulu.", "error"); return; }
       try {
         const payload = {
           ai_provider: choice,
-          gemini_model: val("gemini-model").trim() || "gemini-2.5-flash",
+          gemini_model: model,
         };
         if ($("#ollama-model")) payload.ollama_model = val("ollama-model");
         const data = await api("PUT", "/api/settings", payload);

@@ -23,7 +23,10 @@ _STATUS_HINTS = {
     400: "Permintaan Gemini tidak valid (periksa nama model).",
     401: "API key Gemini ditolak (401). Periksa kembali kuncinya.",
     403: "API key Gemini tidak punya izin untuk model ini (403).",
-    404: "Model Gemini tidak ditemukan.",
+    404: (
+        "Model Gemini tidak ditemukan. Model 2.5 dibatasi untuk pengguna lama; "
+        "project baru pakai gemini-3.5-flash-lite atau gemini-3.8-flash."
+    ),
     429: "Kuota Gemini habis atau terlalu banyak permintaan (429).",
     500: "Server Gemini sedang bermasalah (500).",
     503: "Layanan Gemini tidak tersedia (503).",
@@ -145,6 +148,41 @@ def chat_stream(
 
 def chat(messages: list[dict], api_key: str, model: str | None = None) -> str:
     return "".join(chat_stream(messages, api_key, model=model)).strip()
+
+
+def list_models(api_key: str) -> list[str]:
+    """Nama model yang mendukung generateContent, langsung dari Google.
+
+    Settings memakai daftar ini, sehingga model baru muncul tanpa memperbarui
+    aplikasi.
+    """
+
+    if not api_key:
+        raise AIError("API key Gemini belum diisi.", 400, "gemini_key_missing")
+    base = config.GEMINI_BASE_URL.rstrip("/")
+    request = Request(
+        f"{base}/v1beta/models?pageSize=200",
+        headers={"x-goog-api-key": api_key},
+        method="GET",
+    )
+    try:
+        with urlopen(request, timeout=config.GEMINI_STATUS_TIMEOUT) as response:
+            payload = json.loads(response.read().decode("utf-8", "replace"))
+    except HTTPError as error:
+        raise AIError(_error_message(error), error.code, "gemini_http") from error
+    except (URLError, TimeoutError, OSError) as error:
+        raise AIError(
+            "Tidak dapat menghubungi Gemini. Periksa koneksi internet.",
+            503,
+            "gemini_offline",
+        ) from error
+    names = []
+    for item in payload.get("models") or []:
+        name = str(item.get("name") or "").removeprefix("models/")
+        methods = item.get("supportedGenerationMethods") or []
+        if name and "generateContent" in methods:
+            names.append(name)
+    return sorted(names)
 
 
 def check_key(api_key: str, model: str | None = None) -> dict:

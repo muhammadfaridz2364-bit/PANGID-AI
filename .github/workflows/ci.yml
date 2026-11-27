@@ -1,0 +1,28 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  tes:
+    name: Cek sintaks dan tes
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Cek sintaks Python
+        run: python -m compileall -q main.py app scripts tests
+      - name: Jalankan tes Python
+        run: python -m unittest discover -s tests
+      - name: Cek sintaks JS
+        run: |
+          for file in frontend/js/*.js; do
+            node --check "$file"
+          done

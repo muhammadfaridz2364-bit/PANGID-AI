@@ -43,7 +43,16 @@ GEMINI_BASE_URL = (
     .rstrip("/")
     or "https://generativelanguage.googleapis.com"
 )
-GEMINI_MODEL = os.environ.get("PANGID_GEMINI_MODEL", "gemini-2.5-flash").strip()
+# Model 2.5 dibatasi Google untuk pengguna lama dan bisa 404 di project baru,
+# jadi default memakai Flash-Lite terbaru. Bisa diganti di Settings atau lewat
+# PANGID_GEMINI_MODEL.
+GEMINI_MODEL = (
+    os.environ.get("PANGID_GEMINI_MODEL", "gemini-3.5-flash-lite").strip()
+    or "gemini-3.5-flash-lite"
+)
+# Saran cadangan saat daftar model live tidak tersedia (kunci belum ada atau
+# Google tidak terjangkau). Hanya saran: nama lain tetap bisa diketik.
+GEMINI_FALLBACK_MODELS = ("gemini-3.5-flash-lite", "gemini-3.8-flash")
 GEMINI_TIMEOUT = 180
 GEMINI_STATUS_TIMEOUT = 8
 AI_PROVIDERS = ("ollama", "gemini")
@@ -66,6 +75,16 @@ MAX_UPLOAD_BYTES = 30 * 1024 * 1024
 MAX_CHAT_MESSAGE = 8000
 SESSION_COOKIE = "pangid_session"
 SESSION_DAYS = 7
+
+# Di belakang reverse proxy (Caddy/nginx), ambil IP klien dari X-Forwarded-For
+# agar perangkat remote tetap wajib login dan disetujui. Hanya aktifkan bila
+# port aplikasi tidak bisa dihubungi langsung dari internet.
+TRUST_PROXY = os.environ.get("PANGID_TRUST_PROXY", "").strip().lower() in {
+    "1",
+    "true",
+    "yes",
+    "on",
+}
 LOGIN_ATTEMPTS = 5
 LOGIN_WINDOW_SECONDS = 60
 
@@ -86,6 +105,14 @@ def _int_env(name: str, default: int, minimum: int, maximum: int) -> int:
 
 
 PORT = _int_env("PANGID_PORT", DEFAULT_PORT, 1, 65535)
+if not os.environ.get("PANGID_PORT", "").strip():
+    for env_name in ("SERVER_PORT", "PORT"):
+        value = os.environ.get(env_name, "").strip()
+        if value.isdigit():
+            candidate = int(value)
+            if 1 <= candidate <= 65535:
+                PORT = candidate
+                break
 OLLAMA_NUM_CTX = _int_env("PANGID_NUM_CTX", 4096, 1024, 32768)
 
 
@@ -96,8 +123,14 @@ def resolve_host(lan_enabled: bool = False) -> str:
     (diperiksa pemanggil). Default selalu loopback.
     """
 
-    requested = (os.environ.get("PANGID_HOST") or "").strip()
+    requested = (
+        os.environ.get("PANGID_HOST")
+        or os.environ.get("SERVER_HOST")
+        or ""
+    ).strip()
     if requested:
+        if requested == "0.0.0.0":
+            return LAN_HOST
         if requested in LOOPBACK_HOSTS:
             return HOST
         log.warning(

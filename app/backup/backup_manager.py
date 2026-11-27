@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import logging
 import sqlite3
+import threading
 from datetime import timedelta
 from pathlib import Path
 from typing import Any
@@ -137,6 +138,40 @@ def auto_daily() -> dict | None:
     except BackupError:
         log.warning("Backup otomatis gagal.", exc_info=True)
         return None
+
+
+# Aplikasi bisa menyala berbulan-bulan; backup harian tidak boleh hanya
+# mengandalkan pemeriksaan saat start.
+CHECK_INTERVAL_SECONDS = 3600
+
+
+def run_due() -> dict | None:
+    """Backup harian + retensi berkas lama; aman dipanggil berkali-kali."""
+
+    created = auto_daily()
+    if created:
+        cleanup_old()
+    return created
+
+
+def start_daily_scheduler(
+    interval: int = CHECK_INTERVAL_SECONDS,
+    stop_event: threading.Event | None = None,
+) -> threading.Thread:
+    """Periksa backup tiap `interval` detik di thread latar."""
+
+    stop = stop_event or threading.Event()
+
+    def loop() -> None:
+        while not stop.wait(interval):
+            try:
+                run_due()
+            except Exception:
+                log.warning("Backup harian di latar belakang gagal.", exc_info=True)
+
+    thread = threading.Thread(target=loop, name="pangid-backup", daemon=True)
+    thread.start()
+    return thread
 
 
 def cleanup_old(keep: int = 10) -> int:

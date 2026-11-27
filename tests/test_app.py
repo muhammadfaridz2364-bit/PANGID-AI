@@ -12,6 +12,7 @@ import json
 import sqlite3
 import tempfile
 import threading
+import time
 import unittest
 import urllib.error
 import urllib.request
@@ -21,6 +22,7 @@ from pathlib import Path
 from unittest import mock
 
 from app.ai import chat_service, gemini_client, ollama_client, provider, response_engine
+from app.ai.errors import AIError
 from app.backup import backup_manager
 from app.core import config, timeutil
 from app.core.server import create_server, graceful_stop
@@ -119,6 +121,18 @@ class StaticTests(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertEqual(payload["status"], "healthy")
 
+    def test_proxy_headers_keep_remote_login_required(self) -> None:
+        with mock.patch.object(config, "TRUST_PROXY", True):
+            status, _, payload = json_call(
+                "GET", "/api/status", headers={"X-Forwarded-For": "203.0.113.9"}
+            )
+            self.assertEqual(status, 200)
+            self.assertFalse(payload["local"])
+
+            status, _, payload = json_call("GET", "/api/status")
+            self.assertEqual(status, 200)
+            self.assertTrue(payload["local"])
+
     def test_frontend_and_assets(self) -> None:
         for path, needle in (
             ("/", b"PANGID AI"),
@@ -146,7 +160,7 @@ class StaticTests(unittest.TestCase):
         self.assertEqual(headers.get("Server"), "PangidAI/1.0")
 
     def test_path_traversal_blocked(self) -> None:
-        status, _, _ = call("GET", "/%2e%2e/config.py")
+        status, _, _ = call("GET", "/%2e%2e/main.py")
         self.assertEqual(status, 404)
 
     def test_unknown_api_route(self) -> None:
@@ -488,6 +502,35 @@ class BackupTests(unittest.TestCase):
         status, _, payload = json_call("POST", "/api/backups/tidak-ada/restore")
         self.assertEqual(status, 404)
 
+    def test_auto_daily_skips_recent_backup(self) -> None:
+        backup_manager.create_backup("uji-auto")
+        self.assertIsNone(backup_manager.auto_daily())
+
+    def test_run_due_creates_backup_when_due(self) -> None:
+        with database.connection() as conn:
+            conn.execute("DELETE FROM backup_records")
+        created = backup_manager.run_due()
+        self.assertIsNotNone(created)
+        self.assertTrue(created["verified"])
+        self.assertTrue(Path(created["path"]).is_file())
+
+    def test_scheduler_backs_up_in_background(self) -> None:
+        with database.connection() as conn:
+            conn.execute("DELETE FROM backup_records")
+        stop = threading.Event()
+        thread = backup_manager.start_daily_scheduler(interval=0.05, stop_event=stop)
+        try:
+            deadline = time.time() + 5
+            while time.time() < deadline and not repo.rows(
+                "SELECT id FROM backup_records"
+            ):
+                time.sleep(0.05)
+        finally:
+            stop.set()
+            thread.join(timeout=5)
+        self.assertTrue(repo.rows("SELECT id FROM backup_records"))
+        self.assertFalse(thread.is_alive(), "thread harus berhenti setelah stop_event")
+
 
 class AuthTests(unittest.TestCase):
     def test_password_hashing(self) -> None:
@@ -521,6 +564,21 @@ class AuthTests(unittest.TestCase):
         finally:
             auth.remove_password("rahasia-123")
         self.assertFalse(auth.password_is_set())
+
+    def test_https_proxy_sets_secure_session_cookie(self) -> None:
+        auth.set_password("rahasia-123")
+        try:
+            status, headers, payload = json_call(
+                "POST",
+                "/api/auth/login",
+                {"password": "rahasia-123"},
+                headers={"X-Forwarded-Proto": "https"},
+            )
+            self.assertEqual(status, 200)
+            self.assertTrue(payload["ok"])
+            self.assertIn("Secure", headers.get("Set-Cookie", ""))
+        finally:
+            auth.remove_password("rahasia-123")
 
     def test_expired_session_is_rejected(self) -> None:
         owner = repo.ensure_owner()
@@ -691,7 +749,9 @@ class ChatTests(unittest.TestCase):
 
 class ProviderTests(unittest.TestCase):
     def tearDown(self) -> None:
-        settings_service.update({"ai_provider": "ollama"})
+        settings_service.update(
+            {"ai_provider": "ollama", "gemini_model": config.GEMINI_MODEL}
+        )
         provider.clear_gemini_key()
 
     def test_default_provider_is_ollama(self) -> None:
@@ -722,18 +782,77 @@ class ProviderTests(unittest.TestCase):
         status, _, _ = json_call("PUT", "/api/settings", {"gemini_model": "nama model salah"})
         self.assertEqual(status, 422)
 
+    def test_default_gemini_model_is_not_legacy(self) -> None:
+        self.assertEqual(
+            settings_service.DEFAULTS["gemini_model"], config.GEMINI_MODEL
+        )
+        self.assertNotEqual(config.GEMINI_MODEL, settings_service.OLD_GEMINI_DEFAULT)
+
+    def test_gemini_model_suggestions_fall_back_without_key(self) -> None:
+        status, _, payload = json_call("GET", "/api/settings/gemini-models")
+        self.assertEqual(status, 200)
+        self.assertEqual(payload["models"], [])
+        self.assertEqual(payload["fallback"], list(config.GEMINI_FALLBACK_MODELS))
+
+    def test_gemini_model_suggestions_come_from_google(self) -> None:
+        json_call("POST", "/api/settings/gemini-key", {"key": "AIza" + "z" * 32})
+        with mock.patch.object(
+            gemini_client, "list_models", return_value=["gemini-3.8-flash"]
+        ):
+            status, _, payload = json_call("GET", "/api/settings/gemini-models")
+        self.assertEqual(status, 200)
+        self.assertEqual(payload["models"], ["gemini-3.8-flash"])
+
+    def test_gemini_model_suggestions_survive_google_failure(self) -> None:
+        json_call("POST", "/api/settings/gemini-key", {"key": "AIza" + "z" * 32})
+        with mock.patch.object(
+            gemini_client,
+            "list_models",
+            side_effect=AIError("Tidak dapat menghubungi Gemini.", 503, "gemini_offline"),
+        ):
+            status, _, payload = json_call("GET", "/api/settings/gemini-models")
+        self.assertEqual(status, 200)
+        self.assertEqual(payload["models"], [])
+        self.assertEqual(payload["fallback"], list(config.GEMINI_FALLBACK_MODELS))
+        self.assertIn("Gemini", payload["warning"])
+
+    def test_old_gemini_default_migrates_once(self) -> None:
+        repo.setting_set("gemini_model", settings_service.OLD_GEMINI_DEFAULT)
+        repo.setting_set(settings_service.GEMINI_MIGRATION_KEY, 0)
+        self.assertTrue(settings_service.migrate_defaults())
+        self.assertEqual(repo.setting_get("gemini_model"), config.GEMINI_MODEL)
+        self.assertEqual(provider.gemini_model(), config.GEMINI_MODEL)
+        # Migrasi tidak berulang, jadi pilihan berikutnya tidak ikut ditimpa.
+        self.assertFalse(settings_service.migrate_defaults())
+
+    def test_deliberate_gemini_model_choice_is_honored(self) -> None:
+        repo.setting_set(settings_service.GEMINI_MIGRATION_KEY, 1)
+        settings_service.update(
+            {"gemini_model": settings_service.OLD_GEMINI_DEFAULT}
+        )
+        self.assertEqual(
+            settings_service.get("gemini_model"), settings_service.OLD_GEMINI_DEFAULT
+        )
+        self.assertEqual(
+            settings_service.get_all()["gemini_model"], settings_service.OLD_GEMINI_DEFAULT
+        )
+        self.assertEqual(
+            provider.gemini_model(), settings_service.OLD_GEMINI_DEFAULT
+        )
+        self.assertFalse(settings_service.migrate_defaults())
+
     def test_chat_uses_gemini_when_selected(self) -> None:
         json_call("POST", "/api/settings/gemini-key", {"key": "AIza" + "y" * 32})
         status, _, payload = json_call(
             "PUT", "/api/settings",
-            {"ai_provider": "gemini", "gemini_model": "gemini-2.5-flash"},
+            {"ai_provider": "gemini", "gemini_model": "gemini-3.5-flash-lite"},
         )
         self.assertEqual(status, 200)
         self.assertEqual(payload["settings"]["ai_provider"], "gemini")
 
         def fake_stream(messages, api_key, model=None, cancel=None):
             self.assertTrue(api_key.startswith("AIza"))
-            self.assertEqual(model, "gemini-2.5-flash")
+            self.assertEqual(model, "gemini-3.5-flash-lite")
             yield "Jawaban dari Gemini."
 
         with mock.patch.object(gemini_client, "chat_stream", fake_stream):
@@ -811,6 +930,16 @@ class MigrationTests(unittest.TestCase):
                 database.checkpoint()
                 for patch in reversed(patches):
                     patch.stop()
+
+
+class ConfigTests(unittest.TestCase):
+    def test_container_host_bind(self) -> None:
+        with mock.patch.dict("os.environ", {"PANGID_HOST": "0.0.0.0"}):
+            self.assertEqual(config.resolve_host(False), "0.0.0.0")
+
+    def test_loopback_host_bind(self) -> None:
+        with mock.patch.dict("os.environ", {"PANGID_HOST": "127.0.0.1"}):
+            self.assertEqual(config.resolve_host(False), "127.0.0.1")
 
 
 class TimeTests(unittest.TestCase):

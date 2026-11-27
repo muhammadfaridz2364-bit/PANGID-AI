@@ -29,13 +29,13 @@ PAGES.progress = async function () {
   setView(`
     <div class="grid grid-3">
       <section class="card"><h2>Total belajar</h2><p class="big-time">${fmtMinutes(analytics.total_minutes || 0)}</p><p class="muted small">Dari sesi timer yang tersimpan.</p></section>
-      <section class="card"><h2>Rentetan</h2><p class="big-time">${analytics.streak_days || 0} hari</p><p class="muted small">Hari berurutan dengan sesi belajar.</p></section>
-      <section class="card"><h2>Topik tercatat</h2><p class="big-time">${records.length}</p><p class="muted small">${learning.flashcards || 0} flashcard · ${attempts.length} percobaan kuis terakhir.</p></section>
+      <section class="card"><h2>Rentetan</h2><p class="big-time">${countUp(analytics.streak_days || 0)} hari</p><p class="muted small">Hari berurutan dengan sesi belajar.</p></section>
+      <section class="card"><h2>Topik tercatat</h2><p class="big-time">${countUp(records.length)}</p><p class="muted small">${learning.flashcards || 0} flashcard · ${attempts.length} percobaan kuis terakhir.</p></section>
     </div>
 
     <section class="card mt">
       <h2>Target Hari Ini</h2>
-      <div class="row between"><span>${fmtMinutes(todayMinutes)} dari ${fmtMinutes(goal)}</span><span class="muted small">${goalPercent}%</span></div>
+      <div class="row between"><span>${fmtMinutes(todayMinutes)} dari ${fmtMinutes(goal)}</span><span class="muted small">${countUp(goalPercent)}%</span></div>
       <div class="progress mt"><i style="width:${goalPercent}%"></i></div>
       <div class="row gap mt"><button class="btn small" data-goto="tasks">Mulai timer belajar</button>
         <button class="btn small ghost" data-goto="settings">Ubah target</button></div>

@@ -379,14 +379,6 @@ html[data-theme="light"] .sidebar {
   letter-spacing: 0.02em;
   line-height: 1.2;
 }
-.brand small {
-  display: block;
-  margin-top: 2px;
-  color: var(--muted);
-  font-size: 10.5px;
-  letter-spacing: 1.6px;
-  text-transform: uppercase;
-}
 .brand-lg .mark { width: 54px; height: 54px; border-radius: 17px; }
 .brand-lg .mark svg { width: 29px; height: 29px; }
 .brand-lg strong { font-size: 19px; }
@@ -1701,6 +1693,28 @@ html[data-theme="light"] .overlay { background: rgba(220, 230, 245, 0.72); }
   animation-delay: calc(var(--i, 0) * 45ms);
 }
 .view.motion-ready .chart .bar i { animation-delay: calc(0.06s + var(--i, 0) * 45ms); }
+
+/* Kartu di bawah lipatan menunggu sampai masuk viewport (dipasang motion.js). */
+.view.motion-ready .reveal:not(.in-view) {
+  opacity: 0;
+  transform: translateY(14px);
+  animation: none;
+}
+.view.motion-ready .reveal.in-view { animation: cardIn 0.55s var(--ease) both; }
+
+/* Sapuan radial saat tema diganti (hanya dipasang motion.js). */
+.theme-sweep {
+  position: fixed;
+  inset: 0;
+  z-index: 400;
+  pointer-events: none;
+  background: radial-gradient(circle at 50% 0%, var(--accent), transparent 62%);
+  animation: themeSweep 0.75s var(--ease) forwards;
+}
+@keyframes themeSweep {
+  from { clip-path: circle(0 at 50% 0%); opacity: 0.55; }
+  to { clip-path: circle(150vmax at 50% 0%); opacity: 0; }
+}
 
 /* --------------------------------------------------------------- responsif */
 

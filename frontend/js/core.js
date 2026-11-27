@@ -74,6 +74,14 @@ function fmtMinutes(minutes) {
   return `${Math.floor(total / 60)} j ${total % 60} m`;
 }
 
+// Angka yang dihitung naik oleh motion.js. Satuan ditulis di luar span agar
+// motion.js hanya perlu menulis angkanya. Tanpa JS tetap tampil normal.
+function countUp(value) {
+  const number = Number(value);
+  if (!Number.isInteger(number)) return esc(value);
+  return `<span data-count="${number}">${number}</span>`;
+}
+
 function greeting(name) {
   const hour = Number(new Intl.DateTimeFormat("id-ID", {
     timeZone: "Asia/Jakarta", hour: "2-digit", hour12: false,
@@ -337,8 +345,6 @@ async function refreshStatus() {
         ? (State.ollama.model_available ? "Ollama siap" : "Model belum ada")
         : "Ollama tidak aktif";
     }
-    const brandSub = $("#brand-sub");
-    if (brandSub) brandSub.textContent = `v${status.version || "1.0"}`;
   } catch (error) {
     const text = $("#ollama-text");
     if (text) text.textContent = "Server tidak merespons";
@@ -620,7 +626,6 @@ function initAutoSidebar() {
 
 function initShell() {
   $("#server-host").textContent = location.host;
-  $("#footer-version").textContent = `v${(State.bootstrap && State.bootstrap.version) || "1.0"}`;
   $("#theme-quick").addEventListener("change", (event) => saveTheme(event.target.value));
   $("#menu-toggle").addEventListener("click", () => $("#sidebar").classList.toggle("open"));
   $("#nav-more-toggle").addEventListener("click", () => {

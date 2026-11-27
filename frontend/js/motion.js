@@ -30,12 +30,80 @@
     });
   }
 
+  /* ------------------------------------------------ reveal saat scroll */
+
+  const revealObserver = "IntersectionObserver" in window
+    ? new IntersectionObserver(
+        (entries) => {
+          entries.forEach((entry) => {
+            if (!entry.isIntersecting) return;
+            entry.target.classList.add("in-view");
+            revealObserver.unobserve(entry.target);
+          });
+        },
+        { rootMargin: "0px 0px -10% 0px" },
+      )
+    : null;
+
+  /* Kartu di bawah lipatan tidak ikut animasi masuk halaman; mereka
+     menunggu sampai benar-benar terlihat. */
+  function markBelowFold(view) {
+    if (!revealObserver) return;
+    const fold = window.innerHeight * 0.92;
+    $$(".card, .widget, .tabs, .empty", view).forEach((node) => {
+      node.classList.remove("reveal", "in-view");
+      revealObserver.unobserve(node);
+      if (node.getBoundingClientRect().top < fold) return;
+      node.classList.add("reveal");
+      revealObserver.observe(node);
+    });
+  }
+
+  function clearReveal() {
+    if (revealObserver) revealObserver.disconnect();
+    $$(".reveal").forEach((node) => node.classList.remove("reveal", "in-view"));
+  }
+
+  const COUNT_MS = 700;
+
+  /* Tulis nilai akhir semua angka; idempoten dan dipakai sebagai jaring aman. */
+  function settleCounts(scope) {
+    $$("[data-count]", scope).forEach((node) => {
+      node.textContent = node.dataset.count;
+    });
+  }
+
+  /* Angka dengan [data-count] dihitung naik sekali saat kartu masuk.
+     rAF berhenti saat tab tidak aktif, jadi nilai akhir juga dijamin oleh
+     timer dan oleh settle saat tab disembunyikan. Saat animasi dimatikan,
+     angka asli dari HTML tidak disentuh sama sekali. */
+  function animateCounts(scope) {
+    const nodes = $$("[data-count]", scope).filter(
+      (node) => Number(node.dataset.count) > 0,
+    );
+    if (!nodes.length || reduced() || document.hidden) return;
+
+    const started = performance.now();
+    const tick = (now) => {
+      const progress = Math.min(1, (now - started) / COUNT_MS);
+      const eased = 1 - Math.pow(1 - progress, 3);
+      nodes.forEach((node) => {
+        node.textContent = String(Math.round(Number(node.dataset.count) * eased));
+      });
+      if (progress < 1) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+    window.setTimeout(() => settleCounts(scope), COUNT_MS + 150);
+  }
+
   function enterView() {
     const view = $("#view");
     if (!view) return;
     view.classList.remove("motion-ready");
     if (reduced()) return;
     tagStagger(view);
+    markBelowFold(view);
+    animateCounts(view);
     // Frame ganda agar browser sempat membuang state animasi sebelumnya.
     requestAnimationFrame(() => {
       requestAnimationFrame(() => view.classList.add("motion-ready"));
@@ -173,9 +241,28 @@
     };
   }
 
+  /* --------------------------------------------------- sapuan tema */
+
+  let sweepNode = null;
+
+  function themeSweep() {
+    if (reduced() || (sweepNode && sweepNode.isConnected)) return;
+    sweepNode = document.createElement("div");
+    sweepNode.className = "theme-sweep";
+    sweepNode.setAttribute("aria-hidden", "true");
+    document.body.appendChild(sweepNode);
+    window.setTimeout(() => {
+      if (sweepNode) sweepNode.remove();
+      sweepNode = null;
+    }, 900);
+  }
+
   /* ----------------------------------------------------------- setup */
 
   function syncAll() {
+    // "Kurangi animasi" bisa dinyalakan kapan saja: jangan tinggalkan kartu
+    // yang masih tersembunyi menunggu reveal.
+    if (reduced()) clearReveal();
     scheduleRunner();
     if (!reduced()) {
       const view = $("#view");
@@ -226,10 +313,32 @@
     const view = $("#view");
     if (view) {
       const observer = new MutationObserver(() => {
-        if (!reduced()) tagStagger(view);
+        if (reduced()) return;
+        tagStagger(view);
+        markBelowFold(view);
+        animateCounts(view);
       });
       observer.observe(view, { childList: true });
     }
+
+    // Animasi dimatikan (tombol pengaturan atau preferensi OS): tampilkan
+    // semua kartu yang mungkin masih menunggu reveal.
+    new MutationObserver(() => {
+      if (reduced()) clearReveal();
+    }).observe(root, { attributes: true, attributeFilter: ["class"] });
+    reduceQuery.addEventListener("change", () => {
+      if (reduced()) clearReveal();
+    });
+
+    // Tab disembunyikan di tengah animasi: langsung tampilkan angka akhir.
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) settleCounts(document);
+    });
+
+    // Tema diganti dari topbar atau Settings: beri sapuan radial singkat.
+    new MutationObserver((records) => {
+      if (records.some((record) => record.attributeName === "data-theme")) themeSweep();
+    }).observe(root, { attributes: true, attributeFilter: ["data-theme"] });
 
     syncAll();
   }

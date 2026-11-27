@@ -73,8 +73,8 @@ function widgetSystem(system) {
     <div class="progress mt"><i style="width:${percent}%"></i></div>
     <dl class="kv mt">
       <div><dt>Disk bebas</dt><dd>${disk.free_gb ?? "-"} GB</dd></div>
-      <div><dt>Uptime server</dt><dd>${Math.floor((system.uptime_seconds || 0) / 60)} menit</dd></div>
-      <div><dt>Generasi AI aktif</dt><dd>${system.active_generations ?? 0}</dd></div>
+      <div><dt>Uptime server</dt><dd>${countUp(Math.floor((system.uptime_seconds || 0) / 60))} menit</dd></div>
+      <div><dt>Generasi AI aktif</dt><dd>${countUp(system.active_generations ?? 0)}</dd></div>
     </dl>`;
 }
 
@@ -86,9 +86,9 @@ function widgetProgress(data) {
   const mastered = counts.menguasai || 0;
   return `<h2>Progres Belajar</h2>
     <dl class="kv">
-      <div><dt>Kursus</dt><dd>${(learning.courses || []).length}</dd></div>
-      <div><dt>Topik tercatat</dt><dd>${records.length}</dd></div>
-      <div><dt>Dikuasai</dt><dd>${mastered}</dd></div>
+      <div><dt>Kursus</dt><dd>${countUp((learning.courses || []).length)}</dd></div>
+      <div><dt>Topik tercatat</dt><dd>${countUp(records.length)}</dd></div>
+      <div><dt>Dikuasai</dt><dd>${countUp(mastered)}</dd></div>
       <div><dt>Total belajar</dt><dd>${fmtMinutes(learning.study_minutes || 0)}</dd></div>
     </dl>
     <button class="btn small mt" data-goto="learning">Buka Learning Center</button>`;
