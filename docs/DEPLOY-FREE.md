@@ -77,7 +77,7 @@ Lalu di VM:
 rm -rf /opt/pangid && mv /tmp/pangid /opt/pangid
 ```
 
-Jangan menyalin `.venv/`, `data/`, `logs/`, atau `release/` dari laptop kalau tidak perlu. Database baru akan dibuat otomatis di VM.
+Jangan menyalin `.venv/`, `data/`, atau `logs/` dari laptop kalau tidak perlu. Database baru akan dibuat otomatis di VM.
 
 ## 5. Pasang sebagai service + HTTPS
 
