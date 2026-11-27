@@ -261,7 +261,6 @@ function aboutTab(status) {
   return `<section class="card">
     <h2>Tentang PANGID AI</h2>
     <dl class="kv">
-      <div><dt>Versi</dt><dd>${esc(status.version)}</dd></div>
       <div><dt>Arsitektur</dt><dd>Modular monolith · Python Standard Library</dd></div>
       <div><dt>Database</dt><dd>SQLite (WAL, foreign key, migrasi)</dd></div>
       <div><dt>Model aktif</dt><dd>${esc(status.model)}</dd></div>
@@ -273,7 +272,7 @@ function aboutTab(status) {
       <li>Secara default semua jawaban dari Ollama lokal. Provider Gemini hanya aktif bila kamu menyimpan API key sendiri.</li>
       <li>Data meta Mobile Legends bergantung pada catatan yang kamu simpan.</li>
       <li>PDF hasil pindai/gambar dan beberapa PDF kompleks tidak terbaca.</li>
-      <li>HTTPS lokal dan akses internet publik tidak disediakan.</li>
+      <li>Server ini sendiri hanya HTTP di jaringan lokal. HTTPS dan akses publik baru tersedia lewat reverse proxy (Caddy) seperti di <code>deploy/</code> dan <code>docs/DEPLOY-FREE.md</code>.</li>
     </ul>
     <h3 class="mt">Dokumentasi</h3>
     <p class="muted small">README.md · docs/USAGE.md · docs/DEVELOPMENT.md · docs/TROUBLESHOOTING.md · docs/TESTING.md</p>
